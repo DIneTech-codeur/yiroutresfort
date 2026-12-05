@@ -127,6 +127,10 @@ Le script `scripts/backup.mjs` utilise `pg_dump` / `pg_restore` et chiffre chaqu
 6. Créer les secrets GitHub `DATABASE_URL` (connexion directe) et `BACKUP_KEY` pour la sauvegarde nocturne, puis lancer une première fois le workflow « Sauvegarde chiffrée quotidienne » à la main pour vérifier.
 7. Tester une restauration sur une base vide avant la mise en service (voir « Sauvegarde et restauration »).
 
+## Pointage par QR code
+
+Chaque membre a une carte numérique (son espace, ou sa fiche côté coach) dont le QR contient `YTF:` suivi de son identifiant interne, sans aucune donnée personnelle. Dans **Enregistrer une présence**, le bouton **Scanner le QR code** ouvre la caméra (arrière de préférence), lit la carte et affiche l’état de l’abonnement ; le coach valide en un geste. La lecture se fait dans le navigateur, sans connexion ; la caméra exige HTTPS (ou `localhost`). Une carte inconnue ou un dossier désactivé affiche un message clair. La recherche par nom, numéro ou code reste disponible. Une douchette USB ou Bluetooth fonctionne aussi dans le champ de recherche.
+
 ## Entretien automatique
 
 `vercel.json` programme chaque nuit (03:00 UTC) l’appel de `/api/cron/maintenance`, protégé par `CRON_SECRET`. Il supprime les espaces de démonstration de plus de 24 h (`DEMO_TTL_HOURS`), les sessions expirées, les compteurs de tentatives périmés et les liens d’activation expirés. Les données d’une vraie salle ne sont jamais touchées. Hors Vercel : `npm run maintenance` depuis une tâche planifiée.

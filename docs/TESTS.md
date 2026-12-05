@@ -13,6 +13,8 @@ Vérifié sur PostgreSQL 16 local avec le build de production Next.js :
 | Purge des démos par `/api/cron/maintenance` (401 sans secret) | Démos supprimées, espace réel intact |
 | Démonstration sans `ENABLE_DEMO=true` | Refusée (403) |
 
+Scan QR : `parseMemberQr` couvert par les tests unitaires (16 / 16) ; la bibliothèque `jsqr` relit correctement un QR `YTF:<identifiant>` généré à 108, 200 et 400 px. Le flux caméra lui-même est à valider sur un vrai téléphone en HTTPS.
+
 Non rejoués dans ce passage : `tests/browser.mjs` et `tests/persistence.mjs` (navigateurs Playwright), le workflow GitHub Actions de sauvegarde, le cron Vercel et les essais sur appareils réels. À faire avant la mise en service.
 
 ## Refonte de l’espace coach & rappels WhatsApp (dernière intervention)

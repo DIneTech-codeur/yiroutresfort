@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDuration, dayKey, dayStart, DEFAULT_PLANS, isActive, revenue, csvCell, renewalAlerts, expiredMembers, normalizeWhatsAppPhone, normalizeLogin, buildWhatsAppReminder, buildWhatsAppUrl, hasRecentVisit, type Snapshot, type Payment, type Subscription, type Visit } from "../src/lib/domain";
+import { addDuration, dayKey, dayStart, DEFAULT_PLANS, isActive, revenue, csvCell, renewalAlerts, expiredMembers, normalizeWhatsAppPhone, normalizeLogin, parseMemberQr, buildWhatsAppReminder, buildWhatsAppUrl, hasRecentVisit, type Snapshot, type Payment, type Subscription, type Visit } from "../src/lib/domain";
 import { hashPassword, verifyPassword } from "../src/lib/auth";
 
 test("Les cinq tarifs officiels et droits au tapis sont exacts", () => {
@@ -118,4 +118,13 @@ test("L\u2019identifiant de connexion accepte e-mail ou t\u00e9l\u00e9phone dans
   assert.equal(normalizeLogin("00229 0191175358"), "2290191175358");
   assert.equal(normalizeLogin("2290191175358"), "2290191175358");
   assert.equal(normalizeLogin("97 00 00 00"), "22997000000");
+});
+
+test("Le QR de la carte membre est reconnu uniquement avec le bon format", () => {
+  const id = "3f2b8c1e-9a4d-4c7b-8e21-5d6f7a8b9c0d";
+  assert.equal(parseMemberQr(`YTF:${id}`), id);
+  assert.equal(parseMemberQr(`  ytf:${id.toUpperCase()}  `), id);
+  assert.equal(parseMemberQr(id), null);
+  assert.equal(parseMemberQr("https://exemple.com"), null);
+  assert.equal(parseMemberQr("YTF:pas-un-identifiant"), null);
 });

@@ -7,16 +7,17 @@ import {
   X, Plus, Check, ArrowRight, Wallet, Smartphone, ShieldCheck, AlertTriangle,
   RefreshCw, WifiOff, Download, CalendarDays, Footprints, Pencil, Phone,
   Copy, Printer, Link as LinkIcon, Camera, Clock3, MessageCircle, ExternalLink,
-  LoaderCircle, Trash2, CheckCircle2, Monitor, Ban, RotateCcw, Target, Dumbbell,
+  LoaderCircle, Trash2, CheckCircle2, Monitor, Ban, RotateCcw, Target, Dumbbell, ScanLine,
 } from "lucide-react";
 import {
   renewalAlerts, currentSubscription, latestSubscription, money, dateLabel,
   fullDateLabel, timeLabel, dayKey, daysLeft, addDuration, dayStart, isActive,
-  normalizeWhatsAppPhone, buildWhatsAppReminder, buildWhatsAppUrl, hasRecentVisit,
+  normalizeWhatsAppPhone, buildWhatsAppReminder, buildWhatsAppUrl, hasRecentVisit, parseMemberQr,
   type ReminderKind, type Snapshot,
 } from "@/lib/domain";
 import type { PendingVisit } from "@/lib/offline";
 import { Avatar, Badge, StatusBadge, EmptyState, MemberPicker, type ModalState, type OpenModal } from "./ui";
+import { QrScanner } from "./qr-scanner";
 
 export type ActionResult = { ok?: boolean; id?: string; url?: string; queued?: boolean };
 type Props = {
@@ -540,13 +541,44 @@ function VisitForm({ data, modal, submit, busy, online, close, open, pending }: 
   const lastSub = member ? latestSubscription(data, member.id) : undefined;
   const stale = now - new Date(data.syncedAt).getTime() > 86400000;
   const recent = member ? hasRecentVisit(data.visits, pending, member.id, now) : null;
+  const [scanning, setScanning] = useState(false);
+  const [scanMessage, setScanMessage] = useState("");
+  const lastScan = useRef({ text: "", at: 0 });
+
+  function handleScan(text: string) {
+    const at = Date.now();
+    if (lastScan.current.text === text && at - lastScan.current.at < 3000) return;
+    lastScan.current = { text, at };
+    const id = parseMemberQr(text);
+    const found = id ? data.members.find(m => m.id === id) : undefined;
+    if (!found) {
+      setScanMessage("QR non reconnu. Présentez la carte numérique d’un membre de cette salle.");
+      return;
+    }
+    if (found.status !== "active") {
+      setScanMessage(`Le dossier de ${found.name} est désactivé.`);
+      return;
+    }
+    navigator.vibrate?.(60);
+    setMemberId(found.id);
+    setScanMessage("");
+    setScanning(false);
+  }
 
   return (
     <form onSubmit={e => {
       e.preventDefault();
       void submit("visits", { operationId: operationId.current, memberId });
     }}>
-      <p className="form-description">Cherchez le client, vérifiez son abonnement puis enregistrez sa présence.</p>
+      <p className="form-description">Scannez la carte du client ou cherchez-le, vérifiez son abonnement puis enregistrez sa présence.</p>
+      {scanning ? (
+        <QrScanner onCode={handleScan} onClose={() => setScanning(false)} />
+      ) : (
+        <button className="button secondary full-width" type="button" style={{ marginBottom: 12 }} onClick={() => { setScanMessage(""); setScanning(true); }}>
+          <ScanLine size={17} />Scanner le QR code
+        </button>
+      )}
+      {scanMessage && <InfoNote warning>{scanMessage}</InfoNote>}
       <MemberPicker data={data} value={memberId} onChange={setMemberId} />
       {member && (
         <div className="entry-check">

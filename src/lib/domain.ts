@@ -109,6 +109,10 @@ export function normalizeWhatsAppPhone(raw: string, defaultCountryCode = "229") 
   const formatted = digits ? `+${digits}` : "";
   return { digits, formatted, valid, assumedDefault };
 }
+export function parseMemberQr(raw: string) {
+  const match = raw.trim().match(/^YTF:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  return match ? match[1].toLowerCase() : null;
+}
 export function normalizeLogin(raw: string) {
   const value = raw.trim();
   if (value.includes("@")) return value.toLowerCase();
