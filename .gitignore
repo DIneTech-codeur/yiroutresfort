@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+build/
+.env
+.env.local
+.env.*.local
+.vercel/
+private-backups/
+*.ytf
+*.zip
+artifacts/
+test-results/
+playwright-report/
+*.tsbuildinfo

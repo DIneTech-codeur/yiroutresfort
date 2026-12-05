@@ -1,0 +1,54 @@
+"use client";
+import { useState } from "react";
+import { Users, UserCheck, Footprints, Wallet, ArrowUpRight, ArrowRight, Plus, CalendarDays, ScanLine, Clock3, MoreHorizontal, CreditCard, Check, TrendingUp } from "lucide-react";
+import { money, dayStart, dayKey, dateLabel, timeLabel, renewalAlerts, currentSubscription, memberStatus, daysLeft, revenue, type Snapshot } from "@/lib/domain";
+import { Avatar, Badge, MetricCard, PageHeading, SectionHeader, StatusBadge, TextLink, EmptyState, type OpenModal, type Page } from "./ui";
+
+export function RevenueChart({ data }: { data: Snapshot }) {
+  const [period, setPeriod] = useState("week"); const [hovered, setHovered] = useState<number | null>(null);
+  const now = new Date(); const count = period === "week" ? 7 : Number(dayKey(now).slice(-2));
+  const values = Array.from({ length: count }, (_, i) => {
+    const date = new Date(dayStart(now).getTime() - (count - i - 1) * 86400000);
+    return { date, value: revenue(data.payments, date, new Date(date.getTime() + 86400000)) };
+  });
+  const total = values.reduce((sum, d) => sum + d.value, 0);
+  const max = Math.max(10000, Math.ceil(Math.max(...values.map(d => d.value)) / 10000) * 10000);
+  const width = 640, left = 48, right = 622, top = 12, bottom = 135;
+  const points = values.map((v, i) => ({ x: left + i * (right - left) / Math.max(1, values.length - 1), y: bottom - v.value / max * (bottom - top) }));
+  const line = points.map((p,i) => i === 0 ? `M${p.x},${p.y}` : `C${(points[i-1].x + p.x)/2},${points[i-1].y} ${(points[i-1].x + p.x)/2},${p.y} ${p.x},${p.y}`).join(" ");
+  return <section className="panel revenue-panel"><SectionHeader title="Évolution des recettes" description="Chaque effort compte. Chaque encaissement aussi."><div className="segmented"><button className={period === "week" ? "selected" : ""} onClick={() => setPeriod("week")}>Semaine</button><button className={period === "month" ? "selected" : ""} onClick={() => setPeriod("month")}>Mois</button></div></SectionHeader>
+    <div className="chart-summary"><div><strong>{money(total)} <small>FCFA</small></strong><span>sur {period === "week" ? "les 7 derniers jours" : "le mois en cours"}</span></div><span className="chart-legend"><i />Recettes encaissées</span></div>
+    <div className="chart-wrap"><svg viewBox={`0 0 ${width} 163`} role="img" aria-label={`Recettes : ${money(total)} FCFA sur la période`}>
+      <defs><linearGradient id="revenue-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#ff6b35" stopOpacity=".20"/><stop offset="100%" stopColor="#ff6b35" stopOpacity=".015"/></linearGradient></defs>
+      {[0,1,2,3].map(i => { const y = top + i * (bottom-top)/3; return <g key={i}><line x1={left} x2={right} y1={y} y2={y} stroke="#edf0f3" strokeDasharray="4 4"/><text x="0" y={y+4} fill="#9297a3" fontSize="10">{money(Math.round(max * (3-i)/3 / 1000))} k</text></g>; })}
+      <path d={`${line} L${points[points.length-1].x},${bottom} L${left},${bottom} Z`} fill="url(#revenue-fill)"/><path d={line} fill="none" stroke="#f66a35" strokeWidth="2.6" strokeLinecap="round" />
+      {values.map((v,i) => <g key={i} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}><rect x={points[i].x-10} y="0" width="20" height="140" fill="transparent"/>{(count <= 7 || i % Math.ceil(count/7) === 0 || i === count-1) && <text x={points[i].x} y="157" textAnchor="middle" fill="#9297a3" fontSize="10">{period === "week" ? dateLabel(v.date, { weekday:"short",day:undefined,month:undefined }).replace(".","") : dateLabel(v.date,{day:"2-digit",month:undefined})}</text>}{hovered === i && <><line x1={points[i].x} x2={points[i].x} y1={top} y2={bottom} stroke="#ff6b35" strokeDasharray="3 3"/><circle cx={points[i].x} cy={points[i].y} r="4" fill="#ff6b35" stroke="white" strokeWidth="2"/><rect x={Math.min(right-95, Math.max(left, points[i].x-48))} y="4" rx="5" width="95" height="23" fill="#1c1e24"/><text x={Math.min(right-95, Math.max(left, points[i].x-48))+47.5} y="19" fill="white" fontSize="10" textAnchor="middle">{money(v.value)} F</text></>}</g>)}
+    </svg></div>
+  </section>;
+}
+export default function Dashboard({ data, open, navigate }: { data: Snapshot; open: OpenModal; navigate: (page: Page) => void }) {
+  const today = dayStart(); const monthStart = new Date(dayKey().slice(0,7) + "-01T00:00:00+01:00");
+  const active = data.members.filter(m => memberStatus(data,m) === "active").length;
+  const expired = data.members.filter(m => memberStatus(data,m) === "expired").length;
+  const todayVisits = data.visits.filter(v => v.status === "confirmed" && dayKey(v.occurredAt) === dayKey()).length;
+  const newMembers = data.members.filter(m => new Date(m.joinedAt) >= monthStart).length;
+  const expiring = renewalAlerts(data).map(a => ({ member: a.member, sub: a.subscription }));
+  const activities = [...data.payments.filter(p => p.status === "confirmed").slice(0,4).map(p => ({ id:p.id, memberId:p.memberId, type:"payment", at:p.createdAt, text:p.planName, amount:p.amount })), ...data.visits.filter(v => v.status === "confirmed").slice(0,4).map(v => ({ id:v.id, memberId:v.memberId, type:"visit", at:v.occurredAt, text:"Présence enregistrée", amount:0 }))].sort((a,b) => b.at.localeCompare(a.at)).slice(0,4);
+  return <div className="dashboard page-enter">
+    <PageHeading title="Bonjour, Coach 👋" description="Une nouvelle journée pour faire progresser votre communauté."><div className="date-pill"><CalendarDays size={16}/><span>{dateLabel(new Date(), { weekday:"long",day:"numeric",month:"long",year:"numeric" })}</span></div><button className="button primary" onClick={() => open({ type:"member" })}><Plus size={17}/>Nouveau membre</button></PageHeading>
+    <section className="hero-banner"><div className="hero-photo"/><div className="hero-shade"/><div className="hero-content"><div className="hero-eyebrow"><span/> LA FORCE DU COLLECTIF</div><h2>Ensemble, on va <em>plus loin.</em></h2><p>Vous accompagnez les progrès. On s’occupe du reste.</p><button onClick={() => open({ type:"visit" })}><ScanLine size={16}/>Enregistrer une présence<ArrowRight size={16}/></button></div><div className="hero-signature"><span>FORCE. DISCIPLINE. PROGRÈS.</span><strong>YIROU <b>TRÈS FORT.</b></strong></div><div className="hero-stripes"><i/><i/><i/></div></section>
+    <div className="metrics-grid">
+      <MetricCard label="Total des membres" value={data.members.length} icon={Users} tone="blue" footer={<><span className="trend positive"><ArrowUpRight size={13}/>{newMembers} nouveaux</span><span>ce mois-ci</span></>}/>
+      <MetricCard label="Abonnements actifs" value={active} icon={UserCheck} tone="green" footer={<><span className="small-dot green-dot"/><span>{expired} abonnement{expired > 1 ? "s" : ""} expiré{expired > 1 ? "s" : ""}</span><button aria-label="Consulter les abonnements" className="metric-arrow" onClick={() => navigate("subscriptions")}><ArrowUpRight size={14}/></button></>}/>
+      <MetricCard label="Présences aujourd’hui" value={todayVisits} icon={Footprints} tone="purple" footer={<><span className="trend positive"><TrendingUp size={13}/>{data.visits.filter(v => v.status === "confirmed" && new Date(v.occurredAt) >= new Date(today.getTime()-6*86400000)).length} cette semaine</span></>}/>
+      <MetricCard label="Recettes du mois" value={money(revenue(data.payments,monthStart))} unit="FCFA" icon={Wallet} footer={<><span className="trend positive"><Check size={13}/>{money(revenue(data.payments,today))} FCFA</span><span>aujourd’hui</span></>}/>
+    </div>
+    <div className="dashboard-grid">
+      <RevenueChart data={data}/>
+      <section className="panel expiry-panel"><SectionHeader title="À renouveler bientôt"><span className="count-pill">{expiring.length}</span></SectionHeader><p className="panel-subtitle">Un petit rappel, une motivation en plus.</p><div className="expiry-list">{expiring.slice(0,3).map(({ member, sub }) => <button key={member.id} className="expiry-member" onClick={() => open({type:"profile",memberId:member.id})}><Avatar member={member}/><div><strong>{member.name}</strong><span>{sub.planName} · {dateLabel(sub.endsAt)}</span></div><Badge tone="orange"><Clock3 size={11}/>{daysLeft(sub.endsAt) === 0 ? "Aujourd’hui" : daysLeft(sub.endsAt) === 1 ? "Demain" : `Dans ${daysLeft(sub.endsAt)} j`}</Badge></button>)}{!expiring.length && <div className="all-good"><UserCheck size={25}/><span>Tous les abonnements sont à jour.</span></div>}</div><button className="panel-footer-link" onClick={() => navigate("subscriptions")}>Voir les abonnements<ArrowRight size={15}/></button></section>
+      <section className="panel recent-panel"><SectionHeader title="Derniers membres inscrits"><TextLink onClick={() => navigate("members")}>Tous les membres</TextLink></SectionHeader><div className="table-scroll"><table><thead><tr><th>Membre</th><th>Formule</th><th>Statut</th><th>Inscription</th><th aria-label="Actions"/></tr></thead><tbody>{data.members.slice(0,4).map(member => <tr key={member.id}><td><button className="member-cell" onClick={() => open({type:"profile",memberId:member.id})}><Avatar member={member}/><span><strong>{member.name}</strong><small>{member.code}</small></span></button></td><td>{currentSubscription(data,member.id)?.planName ?? "À la séance"}</td><td><StatusBadge data={data} member={member}/></td><td className="muted nowrap">{dateLabel(member.joinedAt)}</td><td><button className="icon-button" aria-label={`Ouvrir le dossier de ${member.name}`} onClick={() => open({type:"profile",memberId:member.id})}><MoreHorizontal size={18}/></button></td></tr>)}</tbody></table>{!data.members.length && <EmptyState/>}</div></section>
+      <section className="panel activity-panel"><SectionHeader title="Activité récente"><span className="live-indicator"><i/>Récemment</span></SectionHeader><div className="activity-list">{activities.map(item => { const member = data.members.find(m => m.id === item.memberId); return <button key={item.id} className="activity-item" onClick={() => open({type:item.type === "payment" ? "receipt" : "profile",id:item.id,memberId:item.memberId})}><span className={`activity-icon ${item.type === "payment" ? "green" : "blue"}`}>{item.type === "payment" ? <CreditCard size={15}/> : <Footprints size={15}/>}</span><div><strong>{item.type === "payment" ? "Paiement reçu" : "Nouvelle présence"}</strong><p>{member?.name} <span>· {item.type === "payment" ? money(item.amount) + " F" : "À la salle"}</span></p></div><time>{timeLabel(item.at)}</time></button>; })}{!activities.length && <EmptyState title="La journée commence"/>}</div><button className="panel-footer-link neutral-link" onClick={() => navigate("attendance")}>Consulter les présences<ArrowRight size={15}/></button></section>
+    </div>
+    <div className="dashboard-bottom"><span><span className="small-dot green-dot"/> Votre salle avance, un membre à la fois.</span><span>Fait pour les coachs. Pensé pour le progrès.</span></div>
+  </div>;
+}
