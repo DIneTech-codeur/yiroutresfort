@@ -129,7 +129,7 @@ Le script `scripts/backup.mjs` utilise `pg_dump` / `pg_restore` et chiffre chaqu
 
 ## Pointage par QR code
 
-Chaque membre a une carte numérique (son espace, ou sa fiche côté coach) dont le QR contient `YTF:` suivi de son identifiant interne, sans aucune donnée personnelle. Dans **Enregistrer une présence**, le bouton **Scanner le QR code** ouvre la caméra (arrière de préférence), lit la carte et affiche l’état de l’abonnement ; le coach valide en un geste. La lecture se fait dans le navigateur, sans connexion ; la caméra exige HTTPS (ou `localhost`). Une carte inconnue ou un dossier désactivé affiche un message clair. La recherche par nom, numéro ou code reste disponible. Une douchette USB ou Bluetooth fonctionne aussi dans le champ de recherche.
+Chaque membre a une carte numérique (son espace, ou sa fiche côté coach) dont le QR contient `YTF:` suivi de son identifiant interne, sans aucune donnée personnelle. Sur la page **Présences** et dans la fenêtre **Enregistrer une présence**, le bouton **Scanner le QR code** ouvre la caméra (arrière de préférence), lit la carte et affiche l’état de l’abonnement ; le coach valide en un geste. La lecture se fait dans le navigateur, sans connexion ; la caméra exige HTTPS (ou `localhost`). Une carte inconnue ou un dossier désactivé affiche un message clair. La recherche par nom, numéro ou code reste disponible. Une douchette USB ou Bluetooth fonctionne aussi dans le champ de recherche.
 
 ## Entretien automatique
 

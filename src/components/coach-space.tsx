@@ -6,18 +6,19 @@ import {
   CreditCard, MessageCircle, ChevronRight, ChevronLeft, ChevronDown,
   CheckCircle2, AlertTriangle, WifiOff, Clock, Download, ReceiptText, Ban,
   Dumbbell, Send, Settings2, Smartphone, Info, Eye, LogOut, Pencil, Check,
-  Trash2, LoaderCircle, ShieldCheck, X, ArrowUpRight,
+  Trash2, LoaderCircle, ShieldCheck, X, ArrowUpRight, ScanLine,
 } from "lucide-react";
 import {
   money, dateLabel, fullDateLabel, timeLabel, dayKey, dayStart,
   currentSubscription, latestSubscription, memberStatus, daysLeft, revenue,
-  csvCell, renewalAlerts, expiredMembers, hasRecentVisit,
+  csvCell, renewalAlerts, expiredMembers, hasRecentVisit, parseMemberQr,
   type Snapshot, type Member,
 } from "@/lib/domain";
 import type { PendingVisit } from "@/lib/offline";
 import { useNow } from "@/lib/use-now";
 import { Avatar, Badge, StatusBadge, type OpenModal } from "./ui";
 import { RevenueChart } from "./dashboard";
+import { QrScanner } from "./qr-scanner";
 import type { ActionResult } from "./dialogs";
 
 type CoachTab = "home" | "attendance" | "clients" | "finances" | "more";
@@ -647,6 +648,29 @@ function CoachAttendance({
   const [customDate, setCustomDate] = useState(todayKey);
   const [limit, setLimit] = useState(12);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanMessage, setScanMessage] = useState("");
+  const lastScan = useRef({ text: "", at: 0 });
+
+  function handleScan(text: string) {
+    const at = Date.now();
+    if (lastScan.current.text === text && at - lastScan.current.at < 3000) return;
+    lastScan.current = { text, at };
+    const id = parseMemberQr(text);
+    const found = id ? data.members.find(m => m.id === id) : undefined;
+    if (!found) {
+      setScanMessage("QR non reconnu. Présentez la carte numérique d’un membre de cette salle.");
+      return;
+    }
+    if (found.status !== "active") {
+      setScanMessage(`Le dossier de ${found.name} est désactivé.`);
+      return;
+    }
+    navigator.vibrate?.(60);
+    setScanMessage("");
+    setScanning(false);
+    setQuery(found.code);
+  }
 
   useEffect(() => {
     if (focusSignal > 0) inputRef.current?.focus();
@@ -693,7 +717,7 @@ function CoachAttendance({
       <section className="cc-page-head">
         <div>
           <h1>Présences</h1>
-          <p>Recherchez un client puis appuyez sur « Enregistrer sa présence ».</p>
+          <p>Scannez la carte du client ou cherchez-le, puis appuyez sur « Enregistrer sa présence ».</p>
         </div>
         <div className="cc-head-pills">
           <span className="cc-pill-stat"><strong>{confirmedCountToday + pendingCountToday}</strong> aujourd’hui</span>
@@ -722,6 +746,20 @@ function CoachAttendance({
             </button>
           )}
         </div>
+
+        {scanning ? (
+          <QrScanner onCode={handleScan} onClose={() => setScanning(false)} />
+        ) : (
+          <button className="button secondary full-width" type="button" style={{ marginBottom: 12 }} onClick={() => { setScanMessage(""); setScanning(true); }}>
+            <ScanLine size={18} />Scanner le QR code
+          </button>
+        )}
+        {scanMessage && (
+          <div className="cc-inline-alert">
+            <AlertTriangle size={16} />
+            <span>{scanMessage}</span>
+          </div>
+        )}
 
         {!online && (
           <div className="cc-inline-alert">
