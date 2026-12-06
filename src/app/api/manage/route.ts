@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, eq, gt, lte, gte, desc, sql } from "drizzle-orm";
+import { and, eq, ne, gt, lte, gte, desc, sql } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { db } from "@/db";
 import * as s from "@/db/schema";
 import { currentUser, createSession, logout, hashPassword, verifyPassword, digest, rateLimit, clearRateLimit, clientIp } from "@/lib/auth";
@@ -114,6 +115,39 @@ export async function POST(request: NextRequest) {
     }
     if (auth.user.role !== "admin") throw new ApiError("Cette action est réservée au coach.", 403);
     const log = async (name: string, targetId?: string) => db.insert(s.audit).values({ workspaceId: wid, actorId: auth.user.id, action: name, targetId });
+    const imageData = z.string().max(300000).regex(/^data:image\/(jpeg|png|webp);base64,/);
+    if (action === "profile") {
+      const input = z.object({ name: z.string().trim().min(2).max(100), login: z.string().trim().min(3).max(200), photo: imageData.nullable().optional() }).parse(body);
+      const login = normalizeLogin(input.login);
+      const validEmail = login.includes("@") && z.string().email().safeParse(login).success;
+      if (!validEmail && !/^\d{8,15}$/.test(login)) throw new ApiError("Saisissez un numéro de téléphone ou une adresse e-mail valide.");
+      const [taken] = await db.select({ id: s.users.id }).from(s.users).where(and(eq(s.users.login, login), ne(s.users.id, auth.user.id))).limit(1);
+      if (taken) throw new ApiError("Cet identifiant est déjà utilisé par un autre compte.", 409);
+      await db.update(s.users).set({ name: input.name, login, ...(input.photo !== undefined ? { photo: input.photo } : {}) }).where(eq(s.users.id, auth.user.id));
+      await log("profile.updated", auth.user.id); return ok();
+    }
+    if (action === "change-password") {
+      const input = z.object({ currentPassword: z.string().min(1).max(200), newPassword: z.string().min(12, "Le nouveau mot de passe doit faire au moins 12 caractères.").max(200) }).parse(body);
+      await rateLimit("password:" + auth.user.id, 8);
+      if (!auth.user.passwordHash) throw new ApiError("Ce compte n’a pas de mot de passe modifiable (mode démonstration).");
+      if (!verifyPassword(input.currentPassword, auth.user.passwordHash)) throw new ApiError("Le mot de passe actuel est incorrect.");
+      if (input.newPassword === input.currentPassword) throw new ApiError("Le nouveau mot de passe doit être différent de l’actuel.");
+      await db.update(s.users).set({ passwordHash: hashPassword(input.newPassword) }).where(eq(s.users.id, auth.user.id));
+      // Les autres appareils connectés sont déconnectés ; la session en cours reste ouverte.
+      const token = (await cookies()).get("ytf-session")?.value;
+      await db.delete(s.sessions).where(and(eq(s.sessions.userId, auth.user.id), token ? ne(s.sessions.tokenHash, digest(token)) : undefined));
+      await log("password.changed", auth.user.id); return ok();
+    }
+    if (action === "workspace") {
+      const input = z.object({
+        name: z.string().trim().min(2).max(100),
+        phone: z.string().trim().regex(/^[+\d\s()-]{8,24}$/, "Numéro de téléphone invalide.").or(z.literal("")).nullable().optional(),
+        address: z.string().trim().max(200).nullable().optional(),
+        logo: imageData.nullable().optional(),
+      }).parse(body);
+      await db.update(s.workspaces).set({ name: input.name, phone: input.phone || null, address: input.address || null, ...(input.logo !== undefined ? { logo: input.logo } : {}) }).where(eq(s.workspaces.id, wid));
+      await log("workspace.updated"); return ok();
+    }
     if (action === "members") {
       const input = z.object({ id: uuid.optional(), name: z.string().trim().min(2).max(100), phone: z.string().regex(/^[+\d\s()-]{8,24}$/), birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => !Number.isNaN(new Date(v).getTime()) && new Date(v).toISOString().slice(0,10) === v && v <= dayKey(), "Date de naissance invalide").nullable().optional(), goal: z.string().max(1000).nullable().optional(), notesPrivate: z.string().max(2000).nullable().optional(), status: z.enum(["active", "inactive"]).default("active"), photo: z.string().max(300000).regex(/^data:image\/(jpeg|png|webp);base64,/).optional() }).parse(body);
       const { id, ...values } = input;

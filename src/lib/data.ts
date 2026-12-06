@@ -20,5 +20,5 @@ export async function getSnapshot(auth: NonNullable<Awaited<ReturnType<typeof cu
   const accountMemberIds = admin
     ? (await db.select({ memberId: s.users.memberId }).from(s.users).where(and(eq(s.users.workspaceId, workspace.id), eq(s.users.role, "member")))).flatMap(r => (r.memberId ? [r.memberId] : []))
     : undefined;
-  return { workspace: { id: workspace.id, name: workspace.name, demo: workspace.demo, paymentMethods: workspace.paymentMethods }, user: { id: user.id, name: user.name, role: user.role, memberId: user.memberId }, members, plans, subscriptions, payments, visits, equipment, progress, expenses, messages, accountMemberIds, syncedAt: new Date().toISOString() };
+  return { workspace: { id: workspace.id, name: workspace.name, demo: workspace.demo, paymentMethods: workspace.paymentMethods, phone: workspace.phone, address: workspace.address, logo: workspace.logo }, user: { id: user.id, name: user.name, role: user.role, memberId: user.memberId, login: user.login, photo: user.photo }, members, plans, subscriptions, payments, visits, equipment, progress, expenses, messages, accountMemberIds, syncedAt: new Date().toISOString() };
 }

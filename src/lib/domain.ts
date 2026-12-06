@@ -16,7 +16,8 @@ export type Progress = { id: string; memberId: string; weight: string | null; pe
 export type Expense = { id: string; label: string; amount: number; createdAt: string };
 export type Message = { id: string; memberId: string | null; text: string; createdAt: string };
 export type Snapshot = {
-  workspace: { id: string; name: string; demo: boolean; paymentMethods: string[] }; user: { id: string; name: string; role: string; memberId: string | null };
+  workspace: { id: string; name: string; demo: boolean; paymentMethods: string[]; phone: string | null; address: string | null; logo: string | null };
+  user: { id: string; name: string; role: string; memberId: string | null; login: string; photo: string | null };
   members: Member[]; plans: Plan[]; subscriptions: Subscription[]; payments: Payment[]; visits: Visit[];
   equipment: Equipment[]; progress: Progress[]; expenses: Expense[]; messages: Message[]; accountMemberIds?: string[]; syncedAt: string;
 };

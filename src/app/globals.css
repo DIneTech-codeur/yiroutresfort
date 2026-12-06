@@ -595,3 +595,11 @@
 @media print{
   .cc-shell,.mc-shell{display:none!important}
 }
+
+.cc-menu-logo{overflow:hidden;padding:0}
+.cc-menu-logo img{width:100%;height:100%;object-fit:contain}
+.logo-preview{display:flex;align-items:center;justify-content:center;width:57px;height:57px;flex-shrink:0;border-radius:12px;border:1px solid #e5e8ee;background:#f7f8fa;color:#9aa3b2;overflow:hidden}
+.logo-preview img{width:100%;height:100%;object-fit:contain}
+.form-section{margin-top:30px;padding-top:24px;border-top:1px solid #eceef3}
+.form-section-title{font-size:13px;font-weight:750;color:#171c26;margin:0 0 16px}
+.photo-upload{flex-wrap:wrap}

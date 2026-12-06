@@ -3,7 +3,8 @@ import { pgTable, text, uuid, integer, boolean, timestamp, jsonb, uniqueIndex } 
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(), name: text("name").notNull().default("Yirou Très Fort"),
-  demo: boolean("demo").notNull().default(false), paymentMethods: jsonb("payment_methods").$type<string[]>().notNull().default(["cash", "mobile"]), createdAt: time("created_at").notNull().defaultNow(),
+  demo: boolean("demo").notNull().default(false), paymentMethods: jsonb("payment_methods").$type<string[]>().notNull().default(["cash", "mobile"]),
+  phone: text("phone"), address: text("address"), logo: text("logo"), createdAt: time("created_at").notNull().defaultNow(),
 });
 export const members = pgTable("members", {
   id: uuid("id").primaryKey().defaultRandom(), workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id),
@@ -15,7 +16,7 @@ export const members = pgTable("members", {
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(), workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id),
   memberId: uuid("member_id").references(() => members.id), name: text("name").notNull(),
-  login: text("login").notNull().unique(), passwordHash: text("password_hash"), role: text("role").notNull(),
+  login: text("login").notNull().unique(), passwordHash: text("password_hash"), role: text("role").notNull(), photo: text("photo"),
   createdAt: time("created_at").notNull().defaultNow(),
 });
 export const sessions = pgTable("sessions", {

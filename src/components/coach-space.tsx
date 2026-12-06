@@ -6,7 +6,7 @@ import {
   CreditCard, MessageCircle, ChevronRight, ChevronLeft, ChevronDown,
   CheckCircle2, AlertTriangle, WifiOff, Clock, Download, ReceiptText, Ban,
   Dumbbell, Send, Settings2, Smartphone, Info, Eye, LogOut, Pencil, Check,
-  Trash2, LoaderCircle, ShieldCheck, X, ArrowUpRight, ScanLine,
+  Trash2, LoaderCircle, ShieldCheck, X, ArrowUpRight, ScanLine, FileText, Store,
 } from "lucide-react";
 import {
   money, dateLabel, fullDateLabel, timeLabel, dayKey, dayStart,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/domain";
 import type { PendingVisit } from "@/lib/offline";
 import { useNow } from "@/lib/use-now";
+import { downloadPdf } from "@/lib/pdf";
 import { Avatar, Badge, StatusBadge, type OpenModal } from "./ui";
 import { RevenueChart } from "./dashboard";
 import { QrScanner } from "./qr-scanner";
@@ -1193,6 +1194,47 @@ function CoachFinances({ data, now, online, open }: { data: Snapshot; now: numbe
   });
   const totalExpenses = data.expenses.reduce((sum, e) => sum + e.amount, 0);
 
+  function exportPdf() {
+    const periodLabel = { today: "Aujourd’hui", week: "7 derniers jours", month: "Ce mois-ci", all: "Toute la période" }[period];
+    const gym = data.workspace.name;
+    const infoLines = [[data.workspace.phone ? `Tél. : ${data.workspace.phone}` : "", data.workspace.address ?? ""].filter(Boolean).join(" · ")];
+    const slug = gym.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "salle";
+    const footer = `${gym} · données synchronisées le ${dateLabel(data.syncedAt)} à ${timeLabel(data.syncedAt)}`;
+    if (view === "expenses") {
+      downloadPdf(`${slug}-depenses-${dayKey(new Date(now))}.pdf`, {
+        gym, title: "Rapport des dépenses", subtitle: "Toutes les dépenses enregistrées", infoLines, footer,
+        summary: [{ label: "Total des dépenses", value: `${money(totalExpenses)} FCFA` }, { label: "Nombre de dépenses", value: String(data.expenses.length) }],
+        columns: [{ label: "Date", weight: 1.4 }, { label: "Libellé", weight: 4 }, { label: "Montant", weight: 1.4, align: "right" }],
+        rows: data.expenses.map(e => [fullDateLabel(e.createdAt), e.label, `${money(e.amount)} F`]),
+        emptyMessage: "Aucune dépense enregistrée.",
+      });
+      return;
+    }
+    const confirmed = rows.filter(p => p.status === "confirmed");
+    const total = confirmed.reduce((sum, p) => sum + p.amount, 0);
+    const cash = confirmed.filter(p => p.method === "cash").reduce((sum, p) => sum + p.amount, 0);
+    downloadPdf(`${slug}-encaissements-${dayKey(new Date(now))}.pdf`, {
+      gym, title: "Rapport des encaissements", infoLines, footer,
+      subtitle: `Période : ${periodLabel}${query.trim() ? ` · Recherche : ${query.trim()}` : ""} · ${rows.length} opération${rows.length > 1 ? "s" : ""}`,
+      summary: [
+        { label: "Recettes confirmées", value: `${money(total)} FCFA` },
+        { label: "Dont espèces", value: `${money(cash)} FCFA` },
+        { label: "Dont Mobile Money", value: `${money(total - cash)} FCFA` },
+        { label: "Paiements annulés", value: String(rows.length - confirmed.length) },
+      ],
+      columns: [
+        { label: "Date", weight: 1.5 }, { label: "Référence", weight: 1.7 }, { label: "Client", weight: 2.3 },
+        { label: "Formule", weight: 2 }, { label: "Moyen", weight: 1.2 }, { label: "Montant", weight: 1.1, align: "right" }, { label: "Statut", weight: 1 },
+      ],
+      rows: rows.map(p => [
+        `${dateLabel(p.createdAt, { year: "numeric" })} ${timeLabel(p.createdAt)}`, p.reference,
+        data.members.find(m => m.id === p.memberId)?.name ?? "Client", p.planName,
+        p.method === "cash" ? "Espèces" : "Mobile Money", `${money(p.amount)} F`, p.status === "confirmed" ? "Confirmé" : "Annulé",
+      ]),
+      emptyMessage: "Aucun encaissement sur cette période.",
+    });
+  }
+
   return (
     <div className="cc-page">
       <section className="cc-page-head">
@@ -1220,6 +1262,9 @@ function CoachFinances({ data, now, online, open }: { data: Snapshot; now: numbe
             }
           >
             <Download size={15} />CSV
+          </button>
+          <button className="button secondary" onClick={exportPdf}>
+            <FileText size={15} />PDF
           </button>
           <button
             className="button primary"
@@ -1649,7 +1694,7 @@ function CoachMore({
             <h2>Moyens de paiement & infos salle</h2>
           </div>
           <div className="cc-info-rows">
-            <div><span>Salle</span><strong>Yirou Très Fort</strong></div>
+            <div><span>Salle</span><strong>{data.workspace.name}</strong></div>
             <div><span>Fuseau horaire</span><strong>Bénin (UTC+1)</strong></div>
             <div><span>Devise</span><strong>FCFA (XOF)</strong></div>
             <div><span>Paiements acceptés</span><strong>{data.workspace.paymentMethods.map(m => (m === "cash" ? "Espèces" : "Mobile Money")).join(" · ")}</strong></div>
@@ -1669,6 +1714,28 @@ function CoachMore({
           <h1>Plus d’options</h1>
           <p>{data.user.name} · Coach administrateur</p>
         </div>
+      </section>
+
+      <section className="cc-card cc-menu-card">
+        <button className="cc-menu-item" onClick={() => open({ type: "my-profile" })}>
+          <Avatar member={{ name: data.user.name, photo: data.user.photo }} />
+          <div>
+            <strong>Mon profil</strong>
+            <small>Nom, photo, identifiant et mot de passe</small>
+          </div>
+          <ChevronRight size={18} />
+        </button>
+
+        <button className="cc-menu-item" onClick={() => open({ type: "gym-settings" })}>
+          <span className="cc-menu-icon neutral cc-menu-logo">
+            {data.workspace.logo ? <NextImage unoptimized width={80} height={80} src={data.workspace.logo} alt="" /> : <Store size={20} />}
+          </span>
+          <div>
+            <strong>Ma salle</strong>
+            <small>{data.workspace.name}{data.workspace.phone ? ` · ${data.workspace.phone}` : ""}</small>
+          </div>
+          <ChevronRight size={18} />
+        </button>
       </section>
 
       <section className="cc-card cc-menu-card">

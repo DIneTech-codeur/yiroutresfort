@@ -55,6 +55,8 @@ const titles: Record<ModalState["type"], string> = {
   cancel: "Annuler un paiement",
   reminder: "Relancer sur WhatsApp",
   search: "Rechercher un client",
+  "my-profile": "Mon profil",
+  "gym-settings": "Ma salle",
 };
 
 function Footer({ busy, disabled, label = "Enregistrer", close }: { busy: boolean; disabled?: boolean; label?: string; close: () => void }) {
@@ -146,7 +148,7 @@ export default function Dialogs(props: Props) {
   const p: FormProps = { ...props, submit, busy };
   const writable: ModalState["type"][] = [
     "member", "payment", "equipment", "progress", "expense",
-    "message", "price", "cancel", "payment-methods",
+    "message", "price", "cancel", "payment-methods", "my-profile", "gym-settings",
   ];
 
   const heading =
@@ -212,6 +214,8 @@ export default function Dialogs(props: Props) {
               <Footer busy={busy} disabled={!online} close={close} />
             </form>
           )}
+          {modal.type === "my-profile" && <MyProfileForm {...p} />}
+          {modal.type === "gym-settings" && <GymForm {...p} />}
           {modal.type === "message" && <MessageForm {...p} />}
           {modal.type === "price" && <PriceForm {...p} />}
           {modal.type === "payment-methods" && (
@@ -858,7 +862,7 @@ function Profile({ data, modal, open, submit, busy, notify, online, pending }: F
                   className="small-button spaced-top"
                   href={buildWhatsAppUrl(
                     phoneInfo.digits,
-                    `Bonjour ${member.name.split(" ")[0]} 👋, ${resetMode ? "voici ton lien pour choisir un nouveau mot de passe sur ton espace client Yirou Très Fort" : "voici ton lien personnel pour activer ton espace client Yirou Très Fort"} (valable 48 h) : ${activation}`,
+                    `Bonjour ${member.name.split(" ")[0]} 👋, ${resetMode ? `voici ton lien pour choisir un nouveau mot de passe sur ton espace client ${data.workspace.name}` : `voici ton lien personnel pour activer ton espace client ${data.workspace.name}`} (valable 48 h) : ${activation}`,
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -979,8 +983,11 @@ function Receipt({ data, modal }: FormProps) {
   return (
     <div className="receipt">
       <div className="receipt-brand">
-        <NextImage unoptimized width={80} height={80} src="/logo.svg" alt="" />
-        <div><strong>YIROU TRÈS FORT</strong><span>Force. Discipline. Progrès.</span></div>
+        <NextImage unoptimized width={80} height={80} src={data.workspace.logo ?? "/logo.svg"} alt="" />
+        <div>
+          <strong>{data.workspace.name.toUpperCase()}</strong>
+          <span>{[data.workspace.phone, data.workspace.address].filter(Boolean).join(" · ") || "Force. Discipline. Progrès."}</span>
+        </div>
       </div>
       {data.workspace.demo && <div className="receipt-demo">DÉMONSTRATION · AUCUNE VALEUR COMPTABLE</div>}
       <div className="receipt-top">
@@ -1115,6 +1122,136 @@ function ProgressForm({ modal, data, submit, busy, close, online }: FormProps) {
   );
 }
 
+// Redimensionne une image choisie et la renvoie en data URL (photo carrée recadrée ou logo à proportions conservées).
+function readImage(file: File, mode: "square" | "contain", size = 256): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return reject(new Error("Choisissez une image JPG, PNG ou WebP."));
+    if (file.size > 8 * 1024 * 1024) return reject(new Error("L’image doit faire moins de 8 Mo."));
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { URL.revokeObjectURL(url); return reject(new Error("Impossible de traiter cette image.")); }
+      if (mode === "square") {
+        canvas.width = size; canvas.height = size;
+        const side = Math.min(image.width, image.height);
+        ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+      } else {
+        const ratio = Math.min(1, size / Math.max(image.width, image.height));
+        canvas.width = Math.max(1, Math.round(image.width * ratio)); canvas.height = Math.max(1, Math.round(image.height * ratio));
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      }
+      URL.revokeObjectURL(url);
+      let out = mode === "square" ? canvas.toDataURL("image/jpeg", 0.82) : canvas.toDataURL("image/png");
+      if (out.length > 280000) out = canvas.toDataURL("image/jpeg", 0.8);
+      if (out.length > 290000) return reject(new Error("L’image est trop lourde. Choisissez-en une plus simple."));
+      resolve(out);
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Impossible de lire cette image.")); };
+    image.src = url;
+  });
+}
+
+function MyProfileForm({ data, submit, busy, close, online }: FormProps) {
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined); // undefined = inchangée, null = supprimée
+  const [photoError, setPhotoError] = useState("");
+  const [pwError, setPwError] = useState("");
+  const shownPhoto = photo === undefined ? data.user.photo : photo;
+  return (
+    <>
+      <form onSubmit={e => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        void submit("profile", { name: f.get("name"), login: f.get("login"), ...(photo !== undefined ? { photo } : {}) });
+      }}>
+        <p className="form-description">Vos informations de coach. Le numéro ou l’e-mail sert d’identifiant de connexion.</p>
+        <div className="photo-upload">
+          <Avatar member={{ name: data.user.name, photo: shownPhoto }} size="large" />
+          <label className="small-button">
+            <Camera size={15} />{shownPhoto ? "Changer la photo" : "Ajouter une photo"}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="visually-hidden" onChange={e => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              readImage(file, "square").then(v => { setPhoto(v); setPhotoError(""); }).catch(err => setPhotoError(err.message));
+            }} />
+          </label>
+          {shownPhoto && <button type="button" className="small-button" onClick={() => setPhoto(null)}><Trash2 size={14} />Retirer</button>}
+        </div>
+        {photoError && <p className="error-text">{photoError}</p>}
+        <Field label="Nom et prénom *">
+          <input name="name" defaultValue={data.user.name} required minLength={2} maxLength={100} autoComplete="name" />
+        </Field>
+        <Field label="Identifiant de connexion *" hint="Numéro de téléphone (ex. 01 97 00 00 00) ou adresse e-mail.">
+          <input name="login" defaultValue={data.user.login} required minLength={3} maxLength={200} autoComplete="username" />
+        </Field>
+        <Footer busy={busy} disabled={!online} close={close} label="Enregistrer le profil" />
+      </form>
+      <form className="form-section" onSubmit={e => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        if (f.get("newPassword") !== f.get("confirmPassword")) { setPwError("Les deux nouveaux mots de passe ne sont pas identiques."); return; }
+        setPwError("");
+        void submit("change-password", { currentPassword: f.get("currentPassword"), newPassword: f.get("newPassword") });
+      }}>
+        <h3 className="form-section-title">Changer mon mot de passe</h3>
+        <Field label="Mot de passe actuel *">
+          <input name="currentPassword" type="password" required autoComplete="current-password" />
+        </Field>
+        <Field label="Nouveau mot de passe *" hint="Au moins 12 caractères.">
+          <input name="newPassword" type="password" required minLength={12} maxLength={200} autoComplete="new-password" />
+        </Field>
+        <Field label="Confirmer le nouveau mot de passe *">
+          <input name="confirmPassword" type="password" required minLength={12} maxLength={200} autoComplete="new-password" />
+        </Field>
+        {pwError && <p className="error-text">{pwError}</p>}
+        <InfoNote>Vos autres appareils connectés seront déconnectés. Celui-ci reste ouvert.</InfoNote>
+        <Footer busy={busy} disabled={!online} close={close} label="Changer le mot de passe" />
+      </form>
+    </>
+  );
+}
+
+function GymForm({ data, submit, busy, close, online }: FormProps) {
+  const [logo, setLogo] = useState<string | null | undefined>(undefined);
+  const [logoError, setLogoError] = useState("");
+  const shownLogo = logo === undefined ? data.workspace.logo : logo;
+  return (
+    <form onSubmit={e => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      void submit("workspace", { name: f.get("name"), phone: f.get("phone") || null, address: f.get("address") || null, ...(logo !== undefined ? { logo } : {}) });
+    }}>
+      <p className="form-description">Ces informations apparaissent sur les reçus, les rapports PDF et les messages WhatsApp.</p>
+      <div className="photo-upload">
+        <span className="logo-preview">
+          {shownLogo ? <NextImage unoptimized width={80} height={80} src={shownLogo} alt="Logo de la salle" /> : <Dumbbell size={24} />}
+        </span>
+        <label className="small-button">
+          <Camera size={15} />{shownLogo ? "Changer le logo" : "Ajouter un logo"}
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="visually-hidden" onChange={e => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            readImage(file, "contain").then(v => { setLogo(v); setLogoError(""); }).catch(err => setLogoError(err.message));
+          }} />
+        </label>
+        {shownLogo && <button type="button" className="small-button" onClick={() => setLogo(null)}><Trash2 size={14} />Retirer</button>}
+      </div>
+      {logoError && <p className="error-text">{logoError}</p>}
+      <Field label="Nom de la salle *">
+        <input name="name" defaultValue={data.workspace.name} required minLength={2} maxLength={100} />
+      </Field>
+      <Field label="Téléphone de la salle" hint="Facultatif. Ex. +229 01 97 00 00 00">
+        <input name="phone" type="tel" defaultValue={data.workspace.phone ?? ""} maxLength={24} autoComplete="tel" />
+      </Field>
+      <Field label="Adresse" hint="Facultatif. Ex. Quartier Baka, Djougou">
+        <input name="address" defaultValue={data.workspace.address ?? ""} maxLength={200} />
+      </Field>
+      <Footer busy={busy} disabled={!online} close={close} label="Enregistrer la salle" />
+    </form>
+  );
+}
+
 function MessageForm({ data, submit, busy, close, online }: FormProps) {
   const [destination, setDestination] = useState("all");
   const [memberId, setMemberId] = useState("");
@@ -1175,7 +1312,7 @@ function Reminder({ data, modal, notify }: FormProps) {
   const [kind, setKind] = useState<ReminderKind>(initialKind);
   const [phoneInput, setPhoneInput] = useState(member?.phone ?? "");
   const [text, setText] = useState(() =>
-    member ? buildWhatsAppReminder({ memberName: member.name, gymName: "Yirou Très Fort", kind: initialKind, expiresAt }) : "",
+    member ? buildWhatsAppReminder({ memberName: member.name, gymName: data.workspace.name, kind: initialKind, expiresAt }) : "",
   );
   const [confirmed, setConfirmed] = useState(false);
 
@@ -1187,7 +1324,7 @@ function Reminder({ data, modal, notify }: FormProps) {
 
   const applyTemplate = (next: ReminderKind) => {
     setKind(next);
-    setText(buildWhatsAppReminder({ memberName: member.name, gymName: "Yirou Très Fort", kind: next, expiresAt }));
+    setText(buildWhatsAppReminder({ memberName: member.name, gymName: data.workspace.name, kind: next, expiresAt }));
     setConfirmed(false);
   };
 

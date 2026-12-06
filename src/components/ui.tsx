@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Search, X, Users, ChevronLeft, ChevronRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { initials, memberStatus, type Member, type Snapshot } from "@/lib/domain";
 export type Page = "dashboard" | "members" | "subscriptions" | "payments" | "attendance" | "equipment" | "progress" | "messages" | "settings" | "member-home";
-export type ModalState = { type: "member" | "profile" | "payment" | "visit" | "equipment" | "progress" | "expense" | "message" | "sync" | "help" | "install" | "notifications" | "payment-methods" | "price" | "receipt" | "cancel" | "reminder" | "search"; memberId?: string; id?: string; tab?: string; mode?: "all" | "subscription" | "session" };
+export type ModalState = { type: "member" | "profile" | "payment" | "visit" | "equipment" | "progress" | "expense" | "message" | "sync" | "help" | "install" | "notifications" | "payment-methods" | "price" | "receipt" | "cancel" | "reminder" | "search" | "my-profile" | "gym-settings"; memberId?: string; id?: string; tab?: string; mode?: "all" | "subscription" | "session" };
 export type OpenModal = (modal: ModalState) => void;
 export function Avatar({ member, size = "normal" }: { member: Pick<Member, "name" | "photo">; size?: "small" | "normal" | "large" }) {
   const color = member.name.charCodeAt(0) % 6;

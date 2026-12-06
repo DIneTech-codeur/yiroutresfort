@@ -286,6 +286,9 @@ export default function GymApp() {
       "cancel-payment": "Paiement annulé. L’historique a été conservé.",
       activation: "Le lien d’activation est prêt à être partagé.",
       "reset-access": "Le lien de réinitialisation est prêt à être partagé.",
+      profile: "Votre profil est à jour.",
+      "change-password": "Mot de passe modifié. Vos autres appareils ont été déconnectés.",
+      workspace: "Les informations de la salle sont à jour.",
     };
     notify(labels[name] ?? "Opération enregistrée.");
     return result;
